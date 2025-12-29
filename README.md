@@ -48,7 +48,6 @@
 archi-gen-domain/
 │
 ├── go.work                   # Go 工作区配置
-├── go.mod                    # 根模块配置
 │
 ├── bom/                      # BOM 依赖管理模块
 │   └── go.mod                # 统一管理所有依赖版本（Gin、GORM、UUID 等）
@@ -57,6 +56,7 @@ archi-gen-domain/
 │   ├── go.mod                # API 模块配置
 │   └── user-api/             # 用户 API 子模块
 │       ├── go.mod            # 引用 BOM
+
 │       ├── http/             # HTTP 处理器
 │       │   └── user_handler.go
 │       ├── dto/              # 数据传输对象
@@ -104,8 +104,7 @@ archi-gen-domain/
 │       ├── go.mod            # 引用 BOM 和其他模块
 │       └── main.go
 │
-├── ARCHITECTURE.md           # 架构说明文档
-└── README.md                 # 本文档
+└── README.md                 # 项目文档
 
 ```
 

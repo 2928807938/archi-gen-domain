@@ -3,7 +3,8 @@
 package bom
 
 import (
-	_ "github.com/gin-gonic/gin"
+	_ "github.com/cloudwego/hertz/pkg/app/server"
+	_ "github.com/cloudwego/kitex/pkg/klog"
 	_ "github.com/google/uuid"
 	_ "gorm.io/driver/mysql"
 	_ "gorm.io/gorm"

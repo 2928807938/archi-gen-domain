@@ -1,7 +1,9 @@
 package middleware
 
 import (
-	"github.com/gin-gonic/gin"
+	"context"
+
+	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/yourname/archi-gen-domain/share/utils"
 )
 
@@ -14,10 +16,10 @@ const (
 
 // TraceID 追踪ID中间件
 // 从请求头读取或生成新的 TraceID，并设置到响应头和 Context 中
-func TraceID() gin.HandlerFunc {
-	return func(c *gin.Context) {
+func TraceID() app.HandlerFunc {
+	return func(ctx context.Context, c *app.RequestContext) {
 		// 尝试从请求头获取 TraceID
-		traceID := c.GetHeader(TraceIDHeader)
+		traceID := string(c.GetHeader(TraceIDHeader))
 
 		// 如果请求头中没有 TraceID，则生成一个新的
 		if traceID == "" {
@@ -30,12 +32,12 @@ func TraceID() gin.HandlerFunc {
 		// 将 TraceID 设置到响应头中
 		c.Header(TraceIDHeader, traceID)
 
-		c.Next()
+		c.Next(ctx)
 	}
 }
 
-// GetTraceID 从 Context 中获取 TraceID
-func GetTraceID(c *gin.Context) string {
+// GetTraceID 从 RequestContext 中获取 TraceID
+func GetTraceID(c *app.RequestContext) string {
 	if traceID, exists := c.Get(TraceIDKey); exists {
 		if id, ok := traceID.(string); ok {
 			return id

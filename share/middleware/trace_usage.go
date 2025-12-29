@@ -13,13 +13,13 @@ TraceID 中间件用于为每个 HTTP 请求分配唯一的追踪 ID，便于：
 1. 从请求头 `X-Trace-ID` 中读取现有的 TraceID
 2. 如果不存在，则自动生成新的 TraceID（格式：{timestamp}-{random_hex}）
 3. 将 TraceID 设置到响应头 `X-Trace-ID` 中
-4. 将 TraceID 存储到 Gin Context 中，供后续处理器使用
+4. 将 TraceID 存储到 Hertz RequestContext 中，供后续处理器使用
 
 ## 使用方式
 
 ### 1. 在路由组中使用（推荐）
-func RegisterRoutes(r *gin.Engine) {
-    userGroup := r.Group("/api/users")
+func RegisterRoutes(h *server.Hertz) {
+    userGroup := h.Group("/api/users")
     userGroup.Use(middleware.TraceID())
     {
         userGroup.POST("/register", handler.Register)
@@ -29,25 +29,25 @@ func RegisterRoutes(r *gin.Engine) {
 
 ### 2. 在全局路由中使用
 func main() {
-    r := gin.Default()
-    r.Use(middleware.TraceID())
+    h := server.Default()
+    h.Use(middleware.TraceID())
     // ... 注册路由
 }
 
 ### 3. 在特定路由中使用
-r.POST("/api/users/register", middleware.TraceID(), handler.Register)
+h.POST("/api/users/register", middleware.TraceID(), handler.Register)
 
 ## 在处理器中获取 TraceID
 
 ### 方法1：使用辅助函数（推荐）
-func (h *Handler) SomeHandler(c *gin.Context) {
+func (h *Handler) SomeHandler(ctx context.Context, c *app.RequestContext) {
     traceID := middleware.GetTraceID(c)
     // 使用 traceID 记录日志等
     log.Printf("[%s] Processing request...", traceID)
 }
 
-### 方法2：直接从 Context 获取
-func (h *Handler) SomeHandler(c *gin.Context) {
+### 方法2：直接从 RequestContext 获取
+func (h *Handler) SomeHandler(ctx context.Context, c *app.RequestContext) {
     if traceID, exists := c.Get(middleware.TraceIDKey); exists {
         id := traceID.(string)
         // 使用 id
@@ -55,8 +55,8 @@ func (h *Handler) SomeHandler(c *gin.Context) {
 }
 
 ### 方法3：从响应头获取
-func (h *Handler) SomeHandler(c *gin.Context) {
-    traceID := c.Writer.Header().Get(middleware.TraceIDHeader)
+func (h *Handler) SomeHandler(ctx context.Context, c *app.RequestContext) {
+    traceID := string(c.Response.Header.Peek(middleware.TraceIDHeader))
     // 使用 traceID
 }
 
@@ -64,17 +64,17 @@ func (h *Handler) SomeHandler(c *gin.Context) {
 
 ### 集成到日志系统
 type Logger struct {
-    ctx *gin.Context
+    c *app.RequestContext
 }
 
 func (l *Logger) Info(msg string, args ...interface{}) {
-    traceID := middleware.GetTraceID(l.ctx)
+    traceID := middleware.GetTraceID(l.c)
     log.Printf("[INFO][%s] %s", traceID, fmt.Sprintf(msg, args...))
 }
 
 ### 在处理器中使用
-func (h *Handler) CreateUser(c *gin.Context) {
-    logger := &Logger{ctx: c}
+func (h *Handler) CreateUser(ctx context.Context, c *app.RequestContext) {
+    logger := &Logger{c: c}
     logger.Info("Creating user...")
 
     // 业务逻辑
@@ -123,8 +123,18 @@ X-Trace-ID: 1703856000-a1b2c3d4e5f6
 ### 1. 服务间传递 TraceID
 当服务 A 调用服务 B 时，应将 TraceID 传递下去：
 
-// 服务 A
-func callServiceB(c *gin.Context) {
+// 服务 A (使用 Kitex RPC)
+func callServiceB(ctx context.Context, c *app.RequestContext) {
+    traceID := middleware.GetTraceID(c)
+
+    // 通过 Kitex 调用时，将 TraceID 放入 context
+    ctx = metainfo.WithPersistentValue(ctx, middleware.TraceIDKey, traceID)
+    resp, err := serviceBClient.SomeMethod(ctx, req)
+    // ...
+}
+
+// 服务 A (使用 HTTP)
+func callServiceB(ctx context.Context, c *app.RequestContext) {
     traceID := middleware.GetTraceID(c)
 
     req, _ := http.NewRequest("POST", "http://service-b/api/endpoint", body)
@@ -143,7 +153,7 @@ func (r *Repository) CreateUser(ctx context.Context, user *User) error {
 }
 
 ### 3. 在错误处理中使用
-func (h *Handler) CreateUser(c *gin.Context) {
+func (h *Handler) CreateUser(ctx context.Context, c *app.RequestContext) {
     traceID := middleware.GetTraceID(c)
 
     user, err := h.service.CreateUser(...)
@@ -164,4 +174,5 @@ func (h *Handler) CreateUser(c *gin.Context) {
 3. TraceID 不应包含敏感信息
 4. 建议在 API 文档中说明 TraceID 的用途和格式
 5. 如果使用分布式追踪系统（如 Jaeger、Zipkin），可以将 TraceID 集成到这些系统中
+6. 使用 Kitex 进行 RPC 调用时，可通过 metainfo 包传递 TraceID
 */

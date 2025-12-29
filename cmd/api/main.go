@@ -3,7 +3,7 @@ package main
 import (
 	"log"
 
-	"github.com/gin-gonic/gin"
+	"github.com/cloudwego/hertz/pkg/app/server"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
@@ -33,17 +33,15 @@ func main() {
 	// 4. HTTP处理器
 	userHandler := userHttp.NewUserHandler(userAppSvc)
 
-	// 初始化Gin引擎
-	r := gin.Default()
+	// 初始化Hertz引擎
+	h := server.Default(server.WithHostPorts(":8080"))
 
 	// 注册路由
-	userHandler.RegisterRoutes(r)
+	userHandler.RegisterRoutes(h.RouterGroup)
 
 	// 启动服务
 	log.Println("服务器启动在 :8080")
-	if err := r.Run(":8080"); err != nil {
-		log.Fatal("failed to start server:", err)
-	}
+	h.Spin()
 }
 
 // initDB 初始化数据库连接
